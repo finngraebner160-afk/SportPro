@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Mastercode fest einbauen</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f4f6f8; --karte: #fff; --text: #111a23; --leise: #5b6775; --rand: #d5dbe1; --akzent: #1f5fd6; --ok: #1b8456; --fehler: #c62f3d; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0e1620; --karte: #16212d; --text: #eef3f7; --leise: #a2afbd; --rand: #2c3a49; --akzent: #5b9bff; --ok: #2ed18a; --fehler: #ff6b78; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; display: grid; place-items: start center; padding: 2rem 1rem; }
+  main { width: 100%; max-width: 34rem; background: var(--karte); border: 1px solid var(--rand); border-radius: 16px; padding: 1.6rem; display: grid; gap: 1rem; }
+  h1 { margin: 0; font-size: 1.5rem; }
+  p { margin: 0; color: var(--leise); }
+  ol { margin: 0; padding-left: 1.2rem; color: var(--leise); display: grid; gap: .3rem; }
+  label { font-weight: 600; display: grid; gap: .35rem; }
+  input[type=password], input[type=text] { font: inherit; padding: .7rem .8rem; border-radius: 10px; border: 1px solid var(--rand); background: var(--bg); color: var(--text); }
+  input[type=file] { font: inherit; }
+  button { font: inherit; font-weight: 700; padding: .8rem 1rem; border: 0; border-radius: 10px; background: var(--akzent); color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .meldung { padding: .7rem .9rem; border-radius: 10px; font-weight: 600; }
+  .ok { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
+  .fehler { background: color-mix(in srgb, var(--fehler) 15%, transparent); color: var(--fehler); }
+  .staerke { font-size: .9rem; color: var(--leise); }
+  a.laden { display: inline-block; font-weight: 700; color: var(--akzent); }
+  .sichtbar { display: flex; gap: .4rem; align-items: center; font-weight: 400; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Mastercode fest einbauen</h1>
+  <p>Baut deinen Mastercode fest in die Datei <strong>index.html</strong> ein. Danach gibt es auf der Webseite kein „Mastercode erstellen“ mehr, und der Code lässt sich dort nicht ändern.</p>
+  <ol>
+    <li>Wähle die Datei <strong>index.html</strong> aus dem Ordner „sportpro-webseite“.</li>
+    <li>Gib deinen Mastercode zweimal ein.</li>
+    <li>Tippe auf „Datei erzeugen“ und lade die neue <strong>index.html</strong> herunter.</li>
+    <li>Ersetze damit die alte Datei im Ordner und lade den Ordner wie gewohnt bei Netlify hoch.</li>
+  </ol>
+  <p>Alles passiert nur auf deinem Gerät. In die Datei kommt nicht der Code selbst, sondern nur eine verschlüsselte Prüfsumme.</p>
+  <label>Datei index.html <input type="file" id="datei" accept=".html,text/html"></label>
+  <label>Mastercode <input type="password" id="code1" autocomplete="new-password"></label>
+  <label>Mastercode wiederholen <input type="password" id="code2" autocomplete="new-password"></label>
+  <label class="sichtbar"><input type="checkbox" id="zeigen"> Eingabe anzeigen</label>
+  <p class="staerke" id="staerke" aria-live="polite"></p>
+  <button id="los" type="button" disabled>Datei erzeugen</button>
+  <div id="meldung" role="status"></div>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  let quelle = '';
+  const MUSTER = /<script type="application\/json" id="fester-master">[\s\S]*?<\/script>/;
+  function staerke(c) {
+    if (!c) return '';
+    let p = 0;
+    if (c.length >= 12) p++; if (c.length >= 16) p++;
+    if (/[a-z]/.test(c) && /[A-Z]/.test(c)) p++; if (/\d/.test(c)) p++; if (/[^A-Za-z0-9]/.test(c)) p++;
+    if (c.length < 10) return 'Zu kurz: mindestens 10 Zeichen, besser 16 oder mehr.';
+    return ['Schwach', 'Schwach', 'Mittel', 'Gut', 'Stark', 'Sehr stark'][p] + '. Tipp: Ein langer Satz aus mehreren Wörtern ist sicher und leicht zu merken.';
+  }
+  function pruefen() {
+    const a = $('code1').value, b = $('code2').value;
+    $('staerke').textContent = staerke(a);
+    $('los').disabled = !(quelle && a.length >= 10 && a === b);
+  }
+  function melden(text, ok) { $('meldung').className = 'meldung ' + (ok ? 'ok' : 'fehler'); $('meldung').textContent = text; }
+  $('datei').addEventListener('change', (ev) => {
+    const f = ev.target.files[0]; quelle = '';
+    if (!f) return pruefen();
+    const r = new FileReader();
+    r.onload = () => {
+      const t = String(r.result);
+      if (!MUSTER.test(t)) { melden('Das ist nicht die richtige index.html. Nimm die Datei aus dem Ordner „sportpro-webseite“.', false); }
+      else { quelle = t; $('meldung').textContent = ''; $('meldung').className = ''; }
+      pruefen();
+    };
+    r.readAsText(f);
+  });
+  ['code1', 'code2'].forEach((id) => $(id).addEventListener('input', pruefen));
+  $('zeigen').addEventListener('change', (ev) => { $('code1').type = $('code2').type = ev.target.checked ? 'text' : 'password'; });
+  async function hashe(text, salt) {
+    const enc = new TextEncoder();
+    const key = await crypto.subtle.importKey('raw', enc.encode(text), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode(salt), iterations: 120000, hash: 'SHA-256' }, key, 256);
+    return [...new Uint8Array(bits)].map((x) => x.toString(16).padStart(2, '0')).join('');
+  }
+  $('los').addEventListener('click', async () => {
+    const code = $('code1').value;
+    if (code !== $('code2').value) return melden('Die beiden Eingaben sind unterschiedlich.', false);
+    $('los').disabled = true; $('los').textContent = 'Wird erzeugt …';
+    const zeichen = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    const z = crypto.getRandomValues(new Uint32Array(24));
+    const salt = [...z].map((n) => zeichen[n % zeichen.length]).join('');
+    const hash = await hashe(code, salt);
+    const neu = quelle.replace(MUSTER, '<script type="application/json" id="fester-master">' + JSON.stringify({ salt, hash }) + '<\/script>');
+    const url = URL.createObjectURL(new Blob([neu], { type: 'text/html' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = 'index.html'; a.className = 'laden'; a.textContent = 'Neue index.html herunterladen';
+    $('meldung').className = 'meldung ok';
+    $('meldung').textContent = 'Fertig. Der Mastercode ist eingebaut. ';
+    $('meldung').appendChild(a);
+    a.click();
+    $('code1').value = ''; $('code2').value = ''; $('staerke').textContent = '';
+    $('los').textContent = 'Datei erzeugen'; pruefen();
+  });
+})();
+</script>
+</body>
+</html>
